@@ -1251,3 +1251,55 @@
   font-size: 12px;
   word-break: break-all;
 }
+
+/* Phones: stacked transaction rows, footer clear of the chat button. */
+@media (max-width: 640px) {
+  .kicker {
+    letter-spacing: 0.12em;
+  }
+
+  .content {
+    padding-bottom: 48px;
+  }
+
+  .footer {
+    padding-right: 76px;
+    padding-bottom: 36px;
+  }
+
+  .table thead {
+    display: none;
+  }
+
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .table td {
+    padding: 0;
+    border: 0;
+    white-space: normal;
+  }
+
+  .table td.center {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    text-align: left;
+  }
+
+  .details {
+    word-break: break-word;
+  }
+
+  .reviewButtons {
+    justify-content: flex-start;
+  }
+}

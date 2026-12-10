@@ -132,6 +132,10 @@
   font-weight: 800;
 }
 
+.shortLabel {
+  display: none;
+}
+
 .headerActions {
   position: relative;
   display: flex;
@@ -967,13 +971,32 @@
     min-height: 74px;
   }
 
+  .headerInner {
+    gap: 10px;
+  }
+
   .headerActions {
     gap: 8px;
   }
 
+  .longLabel {
+    display: none;
+  }
+
+  .shortLabel {
+    display: inline;
+  }
+
+  .headerActions .ghostButton,
+  .headerActions .gradientButton {
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: 14px;
+  }
+
   .squareButton {
-    width: 44px;
-    height: 42px;
+    width: 42px;
+    height: 40px;
   }
 
   .heroTitle {

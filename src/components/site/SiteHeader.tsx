@@ -63,7 +63,8 @@ export function SiteHeader({ variant = "site" }: { variant?: "site" | "auth" }) 
           {variant === "auth" ? (
             pathname === "/login" ? (
               <Link href="/register" className={styles.ghostButton}>
-                Create Account
+                <span className={styles.longLabel}>Create Account</span>
+                <span className={styles.shortLabel}>Sign up</span>
               </Link>
             ) : (
               <Link href="/login" className={styles.ghostButton}>

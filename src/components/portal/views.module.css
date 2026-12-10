@@ -1420,7 +1420,7 @@
   color: var(--text-muted);
 }
 
-.statIcon {
+.stat .statIcon {
   display: grid;
   width: 52px;
   height: 52px;
@@ -1693,4 +1693,181 @@
 .addressWarning svg {
   flex: none;
   margin-top: 2px;
+}
+
+/* Phones ------------------------------------------------------------ */
+
+@media (max-width: 640px) {
+  .stack {
+    gap: 22px;
+  }
+
+  .pageActions {
+    width: 100%;
+  }
+
+  .pageActions > * {
+    flex: 1;
+    padding: 0 14px;
+    font-size: 12px;
+  }
+
+  .cardHead {
+    flex-wrap: wrap;
+    padding: 18px 20px;
+  }
+
+  .cardBody {
+    padding: 20px;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .stat {
+    padding: 16px;
+  }
+
+  .stat strong {
+    font-size: 20px;
+  }
+
+  .stat .statIcon {
+    display: none;
+  }
+
+  .planTiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .planTile {
+    padding: 16px 6px;
+    gap: 6px;
+  }
+
+  .planTile .planTileIcon {
+    display: none;
+  }
+
+  .planTile strong {
+    font-size: 15px;
+  }
+
+  .planTile small {
+    font-size: 11px;
+  }
+
+  .planTile em {
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+
+  .heroBalance {
+    width: 100%;
+  }
+
+  .investItem {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "icon name amount"
+      "icon name status";
+    gap: 4px 14px;
+    padding: 16px 18px;
+  }
+
+  .investItem > .planTileIcon {
+    grid-area: icon;
+    width: 44px;
+    height: 44px;
+  }
+
+  .investItem > div {
+    grid-area: name;
+  }
+
+  .investItem > b {
+    grid-area: amount;
+    text-align: right;
+  }
+
+  .investItem > .pill {
+    grid-area: status;
+    justify-self: end;
+  }
+
+  /* Transaction tables become two-line rows. */
+  .tableScroll {
+    padding: 4px 0 8px;
+  }
+
+  .table {
+    min-width: 0;
+  }
+
+  .table thead {
+    display: none;
+  }
+
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .table td {
+    padding: 0;
+    border: 0;
+  }
+
+  .table td:nth-child(2) {
+    grid-column: 1;
+    grid-row: 2;
+    min-width: 0;
+    word-break: break-word;
+  }
+
+  .table td:nth-child(3) {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .table td:nth-child(4) {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  .tabs {
+    justify-content: space-around;
+    padding: 14px 12px 0;
+  }
+
+  .tabs button {
+    font-size: 15px;
+  }
+
+  .linkRow {
+    flex-direction: column;
+  }
+
+  .linkRow input {
+    min-height: 52px;
+  }
+
+  .linkRow .copyButton {
+    min-height: 48px;
+  }
+
+  .amountField div {
+    min-height: 72px;
+    padding: 0 18px;
+  }
 }
