@@ -23,8 +23,13 @@ export function ContactForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(Object.fromEntries(new FormData(form).entries())),
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Unable to send your message.");
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(
+          data.error ??
+            "Something went wrong on our side. Please try again in a moment.",
+        );
+      }
       form.reset();
       setNotice("Thanks — your message has been sent. We'll reply by email.");
     } catch (reason) {

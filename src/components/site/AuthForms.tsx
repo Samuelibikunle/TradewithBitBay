@@ -56,8 +56,13 @@ function useAuthSubmit(url: string) {
           Object.fromEntries(new FormData(event.currentTarget).entries()),
         ),
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Unable to continue.");
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(
+          data.error ??
+            "Something went wrong on our side. Please try again in a moment.",
+        );
+      }
       router.push("/dashboard");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to continue.");

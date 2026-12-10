@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { createClient } from "redis";
 import type { Listing, TransactionType } from "./client";
 
 export type Account = {
@@ -69,23 +70,79 @@ const dataDirectory = path.join(process.cwd(), ".data");
 const dataFile = path.join(dataDirectory, "store.json");
 let writeQueue: Promise<void> = Promise.resolve();
 
+const emptyStore = (): Store => ({ users: [], transactions: [] });
+
+/*
+ * Storage backend. On Vercel the filesystem is read-only and not shared between
+ * instances, so when REDIS_URL is set (Vercel's Redis integration sets it) the
+ * store lives in Redis. Without it, .data/store.json is used for local work.
+ */
+const newRedisClient = (url: string) => createClient({ url });
+type RedisClient = ReturnType<typeof newRedisClient>;
+const redisUrl = process.env.REDIS_URL;
+const globalRedis = globalThis as { twbRedis?: Promise<RedisClient> };
+
+if (!redisUrl && process.env.VERCEL) {
+  console.error(
+    "REDIS_URL is not set: account data cannot be saved on Vercel. Connect a Redis database to the project.",
+  );
+}
+
+/** One connection per server instance, reused across requests. */
+function getRedis() {
+  if (!redisUrl) return null;
+  globalRedis.twbRedis ??= (async () => {
+    const client = newRedisClient(redisUrl);
+    client.on("error", (error) => console.error("Redis error", error));
+    await client.connect();
+    return client;
+  })().catch((error) => {
+    globalRedis.twbRedis = undefined;
+    throw error;
+  });
+  return globalRedis.twbRedis;
+}
+
+const storeKey = "twb:store";
+const versionKey = "twb:store:version";
+
+/** Saves the new store only if nobody else saved since it was read. */
+const compareAndSet = `
+local current = redis.call("GET", KEYS[2])
+if (current or "0") ~= ARGV[1] then return 0 end
+redis.call("SET", KEYS[1], ARGV[2])
+redis.call("SET", KEYS[2], tostring(tonumber(ARGV[1]) + 1))
+return 1
+`;
+
+async function loadRedis(client: RedisClient) {
+  const [raw, version] = await client.mGet([storeKey, versionKey]);
+  const store = raw ? (JSON.parse(raw) as Store) : emptyStore();
+  return { store, version: version ?? "0" };
+}
+
 async function loadStore(): Promise<Store> {
   try {
     return JSON.parse(await readFile(dataFile, "utf8")) as Store;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return { users: [], transactions: [] };
+      return emptyStore();
     }
     throw error;
   }
 }
 
 export async function readStore() {
+  const redis = getRedis();
+  if (redis) return (await loadRedis(await redis)).store;
   await writeQueue;
   return loadStore();
 }
 
 export function updateStore<T>(update: (store: Store) => T): Promise<T> {
+  const redis = getRedis();
+  if (redis) return redis.then((client) => updateRedis(client, update));
+
   const operation = writeQueue.then(async () => {
     const store = await loadStore();
     const result = update(store);
@@ -104,6 +161,23 @@ export function updateStore<T>(update: (store: Store) => T): Promise<T> {
     () => undefined,
   );
   return operation;
+}
+
+async function updateRedis<T>(
+  client: RedisClient,
+  update: (store: Store) => T,
+): Promise<T> {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const { store, version } = await loadRedis(client);
+    const result = update(store);
+    const saved = await client.eval(compareAndSet, {
+      keys: [storeKey, versionKey],
+      arguments: [version, JSON.stringify(store)],
+    });
+    if (Number(saved) === 1) return result;
+    await new Promise((resolve) => setTimeout(resolve, 20 + Math.random() * 80));
+  }
+  throw new Error("The store is busy. Please try again.");
 }
 
 export function publicAccount(account: Account) {
