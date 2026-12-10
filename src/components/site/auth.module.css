@@ -1,0 +1,169 @@
+.page {
+  display: grid;
+  min-height: calc(100vh - 89px);
+  grid-template-columns: 1fr 1fr;
+}
+
+.aside {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 60px clamp(24px, 4vw, 76px);
+  border-right: 1px solid var(--border);
+  background:
+    radial-gradient(ellipse 700px 500px at 10% 0%, rgba(124, 58, 237, 0.22), transparent),
+    linear-gradient(180deg, var(--bg-elev), var(--bg));
+}
+
+.aside > div {
+  position: sticky;
+  top: 140px;
+}
+
+.aside h1 {
+  margin: 34px 0 16px;
+  font-family: var(--font-round), sans-serif;
+  font-size: clamp(30px, 2.6vw, 38px);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.aside p {
+  max-width: 460px;
+  margin: 0 0 40px;
+  color: var(--text-muted);
+  font-size: 19px;
+  line-height: 1.6;
+}
+
+.points {
+  display: grid;
+  gap: 26px;
+}
+
+.point {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.point strong {
+  display: block;
+  margin-bottom: 4px;
+  font-family: var(--font-round), sans-serif;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.point span:not(:first-child) {
+  color: var(--text-muted);
+  font-size: 15px;
+}
+
+.main {
+  display: flex;
+  justify-content: center;
+  padding: 70px 24px 90px;
+}
+
+.form {
+  display: flex;
+  width: 100%;
+  max-width: 560px;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.formCard {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 32px;
+}
+
+.formTitle {
+  margin: 0;
+  font-family: var(--font-round), sans-serif;
+  font-size: clamp(28px, 2.5vw, 34px);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.subtitle {
+  margin: -10px 0 8px;
+  color: var(--text-muted);
+  font-size: 19px;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.submit {
+  width: 100%;
+  min-height: 54px;
+  margin-top: 4px;
+  font-size: 18px;
+}
+
+.switch {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 17px;
+  text-align: center;
+}
+
+.switch a {
+  color: var(--accent-2);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.switch a:hover {
+  text-decoration: underline;
+}
+
+/* Larger, rounder inputs than the dashboard. */
+.form input,
+.form select,
+.formCard input,
+.formCard textarea {
+  min-height: 54px;
+  border-color: var(--border-strong);
+  border-radius: 12px;
+  background: var(--bg);
+  font-size: 16px;
+}
+
+.form label > span,
+.formCard label > span {
+  color: var(--text-muted);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+@media (max-width: 960px) {
+  .page {
+    grid-template-columns: 1fr;
+  }
+
+  .aside {
+    display: none;
+  }
+
+  .main {
+    padding: 44px 16px 90px;
+  }
+}
+
+@media (max-width: 520px) {
+  .formGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .formCard {
+    padding: 22px 18px;
+  }
+}
