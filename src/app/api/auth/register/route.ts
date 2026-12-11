@@ -83,6 +83,7 @@ export async function POST(request: Request) {
       country,
       passwordHash,
       balance: 0,
+      createdAt: new Date().toISOString(),
       referralId: referralId || undefined,
       securityQuestion,
       securityAnswerHash,

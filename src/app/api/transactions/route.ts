@@ -86,7 +86,7 @@ export async function POST(request: Request) {
   }
 
   const result = await updateStore((store) => {
-    const account = store.users.find((user) => user.id === session.id);
+    const account = store.users.find((user) => user.id === session.id && !user.suspended);
     if (!account) return { error: "Account not found." };
     if (type !== "deposit") {
       // Pending debits count against the balance so it can't be spent twice.

@@ -35,6 +35,7 @@ import {
   ProductLaunch,
   WalletView,
 } from "./portal/Products";
+import { RealManagement } from "./portal/RealManagement";
 
 type NavItem = { id: string; label: string; icon: IconName };
 type NavGroup = { title: string; items: NavItem[] };
@@ -82,6 +83,7 @@ const adminNav: NavGroup[] = [
   {
     title: "Administration",
     items: [
+      { id: "real", label: "Real Management", icon: "briefcase" },
       { id: "pending", label: "Pending Requests", icon: "clock" },
       { id: "all", label: "All Transactions", icon: "history" },
       { id: "messages", label: "Contact Messages", icon: "mail" },
@@ -449,6 +451,8 @@ function View(
       return <ProductLaunch {...props} product="bot" />;
     case "listings":
       return <ListingsAdmin />;
+    case "real":
+      return <RealManagement {...props} />;
     case "waitlist":
       return <LaunchLists />;
     case "affiliate":

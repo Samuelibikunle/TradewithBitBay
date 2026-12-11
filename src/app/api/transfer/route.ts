@@ -27,14 +27,14 @@ export async function POST(request: Request) {
     return fail("Enter a valid amount.");
   }
 
-  const sender = (await readStore()).users.find((user) => user.id === session.id);
+  const sender = (await readStore()).users.find((user) => user.id === session.id && !user.suspended);
   if (!sender) return fail("Account not found.", 404);
   if (!password || !(await verifyPassword(password, sender.passwordHash))) {
     return fail("Your password is incorrect.", 403);
   }
 
   const result = await updateStore((store) => {
-    const from = store.users.find((user) => user.id === session.id);
+    const from = store.users.find((user) => user.id === session.id && !user.suspended);
     const to = store.users.find(
       (user) =>
         user.email === recipientKey || user.username.toLowerCase() === recipientKey,

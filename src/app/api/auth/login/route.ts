@@ -52,6 +52,12 @@ export async function POST(request: Request) {
       { status: 401 },
     );
   }
+  if (account.suspended) {
+    return NextResponse.json(
+      { error: "This account has been suspended. Please contact support." },
+      { status: 403 },
+    );
+  }
   const response = NextResponse.json({
     user: publicAccount(account),
     transactions: store.transactions

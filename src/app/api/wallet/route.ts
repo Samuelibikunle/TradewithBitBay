@@ -27,7 +27,7 @@ export async function GET(request: Request) {
 
   const nonce = randomBytes(16).toString("hex");
   const result = await updateStore((store) => {
-    const account = store.users.find((user) => user.id === session.id);
+    const account = store.users.find((user) => user.id === session.id && !user.suspended);
     if (!account) return null;
     if (address) account.walletNonce = nonce;
     return account.wallets ?? [];
@@ -57,7 +57,7 @@ export async function POST(request: Request) {
   }
   const address = getAddress(raw);
 
-  const account = (await readStore()).users.find((user) => user.id === session.id);
+  const account = (await readStore()).users.find((user) => user.id === session.id && !user.suspended);
   if (!account?.walletNonce) return fail("Start the connection again.", 409);
   let valid = false;
   try {
@@ -72,7 +72,7 @@ export async function POST(request: Request) {
   if (!valid) return fail("The signature didn't match this wallet.", 403);
 
   const result = await updateStore((store) => {
-    const owner = store.users.find((user) => user.id === session.id);
+    const owner = store.users.find((user) => user.id === session.id && !user.suspended);
     if (!owner) return { error: "Account not found." };
     if (
       store.users.some(
@@ -97,7 +97,7 @@ export async function DELETE(request: Request) {
   if (!session) return fail("Sign in to continue.", 401);
   const address = new URL(request.url).searchParams.get("address") ?? "";
   const result = await updateStore((store) => {
-    const owner = store.users.find((user) => user.id === session.id);
+    const owner = store.users.find((user) => user.id === session.id && !user.suspended);
     if (!owner) return null;
     owner.wallets = (owner.wallets ?? []).filter(
       (w) => w.address.toLowerCase() !== address.toLowerCase(),

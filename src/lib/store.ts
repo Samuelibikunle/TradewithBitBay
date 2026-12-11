@@ -18,6 +18,10 @@ export type Account = {
   securityAnswerHash?: string;
   /** Wallets the client proved they own by signing a message. */
   wallets?: LinkedWallet[];
+  /** Set by an admin in Real Management; blocks sign-in and all account actions. */
+  suspended?: boolean;
+  /** ISO time the account was registered (missing on older accounts). */
+  createdAt?: string;
   /** One-time challenge for the next wallet signature. */
   walletNonce?: string;
 };

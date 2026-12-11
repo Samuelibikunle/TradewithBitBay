@@ -25,7 +25,7 @@ export async function GET() {
   }
 
   const store = await readStore();
-  const account = store.users.find((user) => user.id === session.id);
+  const account = store.users.find((user) => user.id === session.id && !user.suspended);
   if (!account) return noStore({ user: null });
   const username = account.username.toLowerCase();
   return noStore({

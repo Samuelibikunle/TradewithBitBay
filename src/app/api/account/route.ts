@@ -35,7 +35,7 @@ export async function PATCH(request: Request) {
       );
     }
     const store = await readStore();
-    const existing = store.users.find((user) => user.id === session.id);
+    const existing = store.users.find((user) => user.id === session.id && !user.suspended);
     if (!existing) {
       return NextResponse.json({ error: "Account not found." }, { status: 404 });
     }
@@ -47,7 +47,7 @@ export async function PATCH(request: Request) {
     }
     const passwordHash = await hashPassword(newPassword);
     await updateStore((data) => {
-      const account = data.users.find((user) => user.id === session.id);
+      const account = data.users.find((user) => user.id === session.id && !user.suspended);
       if (account) account.passwordHash = passwordHash;
     });
     return NextResponse.json({ ok: true });
@@ -64,7 +64,7 @@ export async function PATCH(request: Request) {
     );
   }
   const result = await updateStore((data) => {
-    const account = data.users.find((user) => user.id === session.id);
+    const account = data.users.find((user) => user.id === session.id && !user.suspended);
     if (!account) return null;
     account.name = name.slice(0, 100);
     account.phone = phone.slice(0, 40);
