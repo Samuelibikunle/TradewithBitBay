@@ -140,7 +140,7 @@ export function Empty({
   );
 }
 
-function StatusPill({ status }: { status: Transaction["status"] }) {
+export function StatusPill({ status }: { status: Transaction["status"] }) {
   return <span className={`${styles.pill} ${styles[status]}`}>{status}</span>;
 }
 

@@ -36,6 +36,7 @@ import {
   WalletView,
 } from "./portal/Products";
 import { RealManagement } from "./portal/RealManagement";
+import { Overview } from "./portal/Overview";
 
 type NavItem = { id: string; label: string; icon: IconName };
 type NavGroup = { title: string; items: NavItem[] };
@@ -422,25 +423,7 @@ function View(
 
   switch (view) {
     case "overview":
-      return (
-        <>
-          {transactions.some((t) => t.type === "investment" && t.status !== "rejected") ? (
-            <ActiveInvestments {...props} />
-          ) : (
-            <EmptyAssets onAction={() => go("options")} />
-          )}
-          <Ledger
-            title="Recent Transaction Log"
-            transactions={transactions.slice(0, 5)}
-            total={transactions.length}
-            action={
-              <button className={styles.inverseButton} onClick={() => go("history")}>
-                View history <Icon name="swap" size={16} />
-              </button>
-            }
-          />
-        </>
-      );
+      return <Overview {...props} />;
     case "active":
       return <ActiveInvestments {...props} />;
     case "history":
@@ -631,23 +614,6 @@ function Messages() {
   );
 }
 
-function EmptyAssets({ onAction }: { onAction: () => void }) {
-  return (
-    <div className={styles.emptyCard}>
-      <span className={styles.emptyIcon}>
-        <Icon name="grid" size={40} />
-      </span>
-      <h2>No Active Assets</h2>
-      <p>
-        You don&apos;t have any active investments yet. Browse the available
-        plans to see which option suits you.
-      </p>
-      <button className={styles.primaryButton} onClick={onAction}>
-        <Icon name="shield" size={18} /> Buy a plan
-      </button>
-    </div>
-  );
-}
 
 function SectionHeading({
   title,
