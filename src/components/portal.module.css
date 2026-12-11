@@ -1120,6 +1120,98 @@
   line-height: 1.55;
 }
 
+.chatForm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chatForm textarea {
+  width: 100%;
+  min-height: 96px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-elev);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+
+.chatForm textarea:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.chatSend {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--chat, var(--accent));
+  color: #fff;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.chatSend:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.chatError {
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.chatSent {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 10px;
+  color: var(--success);
+}
+
+.chatSent p {
+  margin: 0;
+}
+
+.chatLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-2);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.chatEmail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.chatEmail span {
+  color: var(--text-muted);
+}
+
+.chatEmail a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent-2);
+  font-weight: 700;
+  word-break: break-all;
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1024px) {
   .sidebar {

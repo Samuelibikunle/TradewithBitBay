@@ -379,22 +379,7 @@ export function Portal(props: PortalProps) {
       </div>
 
       {chatOpen && !isAdmin && (
-        <div className={styles.chatPanel} role="dialog" aria-label="Support">
-          <div className={styles.chatHead}>
-            <strong>Support</strong>
-            <button
-              className={styles.iconButtonPlain}
-              onClick={() => setChatOpen(false)}
-              aria-label="Close support"
-            >
-              <Icon name="close" size={18} />
-            </button>
-          </div>
-          <p>
-            Live chat isn&apos;t connected to this portal yet. Please reach out
-            to your account manager directly for help with your account.
-          </p>
-        </div>
+        <SupportPanel user={user} onClose={() => setChatOpen(false)} />
       )}
       {!isAdmin && (
         <button
@@ -408,6 +393,93 @@ export function Portal(props: PortalProps) {
           </span>
         </button>
       )}
+    </div>
+  );
+}
+
+/** Company support address shown in the chat panel. */
+const supportEmail =
+  process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "bitbayalertsignal@gmail.com";
+
+/** Chat panel: send a message to the admin inbox, or email the company. */
+function SupportPanel({ user, onClose }: { user: User; onClose: () => void }) {
+  const [message, setMessage] = useState("");
+  const [state, setState] = useState<"" | "sending" | "sent">("");
+  const [error, setError] = useState("");
+  const subject = `Support request from ${user.username || user.name}`;
+
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    if (!message.trim()) return;
+    setState("sending");
+    setError("");
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: user.name,
+          email: user.email,
+          subject: `Support chat · @${user.username || user.name}`,
+          message: message.trim(),
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Could not send your message.");
+      setMessage("");
+      setState("sent");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not send your message.");
+      setState("");
+    }
+  }
+
+  return (
+    <div className={styles.chatPanel} role="dialog" aria-label="Support">
+      <div className={styles.chatHead}>
+        <strong>Support</strong>
+        <button
+          className={styles.iconButtonPlain}
+          onClick={onClose}
+          aria-label="Close support"
+        >
+          <Icon name="close" size={18} />
+        </button>
+      </div>
+      {state === "sent" ? (
+        <div className={styles.chatSent}>
+          <Icon name="check" size={22} />
+          <p>
+            Message sent. Our team will reply to <b>{user.email}</b> as soon as
+            possible.
+          </p>
+          <button className={styles.chatLink} onClick={() => setState("")}>
+            Send another message
+          </button>
+        </div>
+      ) : (
+        <form className={styles.chatForm} onSubmit={send}>
+          <p>Having a problem? Tell us what happened and we&apos;ll get back to you by email.</p>
+          <textarea
+            value={message}
+            onChange={(event) => setMessage(event.target.value)}
+            placeholder="Describe your issue…"
+            rows={4}
+            maxLength={4000}
+            required
+          />
+          {error && <span className={styles.chatError}>{error}</span>}
+          <button className={styles.chatSend} disabled={state === "sending" || !message.trim()}>
+            <Icon name="send" size={16} /> {state === "sending" ? "Sending…" : "Send message"}
+          </button>
+        </form>
+      )}
+      <div className={styles.chatEmail}>
+        <span>Or email us directly</span>
+        <a href={`mailto:${supportEmail}?subject=${encodeURIComponent(subject)}`}>
+          <Icon name="mail" size={16} /> {supportEmail}
+        </a>
+      </div>
     </div>
   );
 }
