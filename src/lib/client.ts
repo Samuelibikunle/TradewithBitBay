@@ -9,6 +9,16 @@ export type User = {
   balance: number;
   referralId?: string;
   wallets?: LinkedWallet[];
+  notifications?: Notice[];
+};
+
+/** A message to a client, e.g. a profit, loss or completed plan. */
+export type Notice = {
+  id: string;
+  date: string;
+  title: string;
+  text: string;
+  read?: boolean;
 };
 
 export type TransactionType =
@@ -16,7 +26,10 @@ export type TransactionType =
   | "withdrawal"
   | "investment"
   | "transfer_in"
-  | "transfer_out";
+  | "transfer_out"
+  | "profit"
+  | "loss"
+  | "maturity";
 
 export type Transaction = {
   id: string;
@@ -30,13 +43,22 @@ export type Transaction = {
   method?: string;
   /** Plan/asset invested in, wallet address, or transfer counterparty. */
   detail?: string;
-  /** Listing id for copy-trading / bot allocations. */
+  /**
+   * Listing id for copy-trading / bot allocations; for profit, loss and
+   * maturity records, the id of the investment they belong to.
+   */
   ref?: string;
+  /** Investments: when the admin approved it (ISO). */
+  reviewedAt?: string;
+  /** Investments: current value after recorded losses (defaults to amount). */
+  value?: number;
+  /** Investments: when the term ended and the value went back to the balance. */
+  settledAt?: string;
 };
 
-/** Money moving into the account balance. */
+/** Money moving into the client's balance or wealth (shown with "+"). */
 export const isCredit = (type: TransactionType) =>
-  type === "deposit" || type === "transfer_in";
+  type === "deposit" || type === "transfer_in" || type === "profit" || type === "maturity";
 
 export const typeLabel: Record<TransactionType, string> = {
   deposit: "Deposit",
@@ -44,6 +66,45 @@ export const typeLabel: Record<TransactionType, string> = {
   investment: "Investment",
   transfer_in: "Transfer received",
   transfer_out: "Transfer sent",
+  profit: "Profit",
+  loss: "Loss",
+  maturity: "Plan completed",
+};
+
+/** Length in days of the plan an investment is in, if it has a fixed term. */
+export function termDays(detail?: string) {
+  const name = /^Plan: (.+)$/.exec(detail ?? "")?.[1];
+  return plans.find((plan) => plan.name === name)?.days;
+}
+
+/**
+ * A plan's actual result for a period, recorded by the admin and applied to
+ * every client invested in that product by the settlement job.
+ */
+export type ReturnEntry = {
+  id: string;
+  /** The investment label, e.g. "Plan: Growth" or "Copy: Jane Doe". */
+  product: string;
+  /** Actual return for the period in percent; negative for a loss. */
+  rate: number;
+  /** Last day of the period (YYYY-MM-DD). */
+  periodEnd: string;
+  /** Where the figure comes from (statement, broker report…). */
+  note: string;
+  createdAt: string;
+  appliedAt?: string;
+  clients?: number;
+  total?: number;
+};
+
+export type SettlementRun = {
+  at: string;
+  by: "cron" | "admin";
+  returnsApplied: number;
+  profit: number;
+  loss: number;
+  matured: number;
+  maturedTotal: number;
 };
 
 /** Deposit / withdrawal rails. Wallet addresses come from the server env. */

@@ -3,7 +3,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Feedback, Field } from "../Portal";
 import { Icon } from "../Icon";
-import { initials, money, typeLabel, type Transaction } from "@/lib/client";
+import {
+  initials,
+  money,
+  typeLabel,
+  type ReturnEntry,
+  type SettlementRun,
+  type Transaction,
+} from "@/lib/client";
 import { Card, Empty, PageHead, Stat, type ViewProps } from "./Views";
 import styles from "./views.module.css";
 import own from "./products.module.css";
@@ -29,7 +36,7 @@ type ManagedUser = {
 
 type Filter = "all" | "active" | "suspended";
 
-type Tab = "investments" | "clients";
+type Tab = "investments" | "payouts" | "clients";
 
 /**
  * Admin "Real Management" page: oversee every client investment and what
@@ -48,6 +55,7 @@ export function RealManagement(props: ViewProps) {
         {(
           [
             { id: "investments", label: "Investments", icon: "trending" },
+            { id: "payouts", label: "Profit & payouts", icon: "coins" },
             { id: "clients", label: "Client accounts", icon: "users" },
           ] as const
         ).map((t) => (
@@ -65,11 +73,9 @@ export function RealManagement(props: ViewProps) {
           </button>
         ))}
       </div>
-      {tab === "investments" ? (
-        <Investments {...props} />
-      ) : (
-        <ClientAccounts onChanged={props.onRefresh} />
-      )}
+      {tab === "investments" && <Investments {...props} />}
+      {tab === "payouts" && <ProfitPayouts onChanged={props.onRefresh} />}
+      {tab === "clients" && <ClientAccounts onChanged={props.onRefresh} />}
     </div>
   );
 }
@@ -270,6 +276,8 @@ function Investments({ transactions, onReview, error, notice }: ViewProps) {
                               Reject
                             </button>
                           </div>
+                        ) : t.settledAt ? (
+                          <span className={`${styles.pill} ${styles.approved}`}>completed</span>
                         ) : (
                           <span className={`${styles.pill} ${styles[t.status]}`}>{t.status}</span>
                         )}
@@ -569,5 +577,261 @@ function ClientAccounts({ onChanged }: { onChanged: () => void }) {
         )}
       </div>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Profit & payouts: actual results, applied by the daily cron job     */
+/* ------------------------------------------------------------------ */
+
+type PayoutData = {
+  entries: ReturnEntry[];
+  lastRun: SettlementRun | null;
+  cronConfigured: boolean;
+  products: { product: string; running: number; value: number }[];
+  upcoming: { id: string; name: string; product: string; value: number; ends: string }[];
+};
+
+const shortName = (product: string) => {
+  const { kind, name } = splitPick(product);
+  return `${name} (${kindLabel(kind)})`;
+};
+
+function ProfitPayouts({ onChanged }: { onChanged: () => void }) {
+  const [data, setData] = useState<PayoutData | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      const response = await fetch("/api/admin/returns", { cache: "no-store" });
+      if (response.ok && active) setData(await response.json());
+    }
+    void load();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function send(url: string, method: string, body?: unknown) {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? "Something went wrong.");
+      return result;
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Something went wrong.");
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runNow() {
+    const result = await send("/api/cron/settle", "POST");
+    if (!result) return;
+    const run = result.run as SettlementRun;
+    const fresh = await fetch("/api/admin/returns", { cache: "no-store" });
+    if (fresh.ok) setData(await fresh.json());
+    setNotice(
+      `Run complete: ${run.returnsApplied} result(s) applied, ${money(run.profit)} profit paid, ${money(
+        run.loss,
+      )} losses recorded, ${run.matured} plan(s) completed (${money(run.maturedTotal)} returned).`,
+    );
+    onChanged();
+  }
+
+  const products = (data?.products ?? []).slice().sort((a, b) => b.running - a.running);
+  const scheduled = (data?.entries ?? []).filter((e) => !e.appliedAt);
+
+  return (
+    <>
+      <div className={styles.stats}>
+        <Stat label="Results waiting to apply" value={String(scheduled.length)} icon="clock" tone="warning" />
+        <Stat
+          label="Plans ending (next 20)"
+          value={String(data?.upcoming.length ?? 0)}
+          icon="history"
+          tone="info"
+        />
+        <Stat
+          label="Last run"
+          value={data?.lastRun ? new Date(data.lastRun.at).toLocaleDateString() : "Never"}
+          icon="zap"
+          note={data?.lastRun ? (data.lastRun.by === "cron" ? "Daily cron job" : "Run by admin") : undefined}
+        />
+        <Stat
+          label="Daily cron job"
+          value={data?.cronConfigured ? "On" : "Not set up"}
+          icon="bell"
+          tone={data?.cronConfigured ? "success" : "warning"}
+          note={data?.cronConfigured ? "Runs every day at 06:00 UTC" : "Set CRON_SECRET in Vercel"}
+        />
+      </div>
+
+      <div className={own.adminGrid}>
+        <Card title="Record a result" icon="coins">
+          <form
+            className={`${styles.cardBody} ${own.listingForm}`}
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = event.currentTarget;
+              void send(
+                "/api/admin/returns",
+                "POST",
+                Object.fromEntries(new FormData(form).entries()),
+              ).then((result) => {
+                if (!result) return;
+                setData(result);
+                setNotice("Result recorded. It will be applied to clients on the next run.");
+                form.reset();
+              });
+            }}
+          >
+            <Feedback error={error} notice={notice} />
+            <p className={styles.muted}>
+              Enter what the investment actually returned over a period. The cron job
+              applies it to every client in that investment: profits are paid into
+              their balance, losses come off the investment&apos;s value, and each
+              client is notified.
+            </p>
+            <Field label="Investment *">
+              <select name="product" required defaultValue="">
+                <option value="" disabled>
+                  Choose…
+                </option>
+                {products.map((p) => (
+                  <option key={p.product} value={p.product}>
+                    {shortName(p.product)}
+                    {p.running ? ` — ${p.running} running, ${money(p.value)}` : ""}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <div className={own.pair}>
+              <Field label="Result for the period (%) *">
+                <input name="rate" type="number" step="0.01" min="-100" max="100" placeholder="e.g. 2.4 or -1.1" required />
+              </Field>
+              <Field label="Period ending *">
+                <input name="periodEnd" type="date" required />
+              </Field>
+            </div>
+            <Field label="Source of the figure *">
+              <input name="note" maxLength={200} placeholder="e.g. November broker statement" required />
+            </Field>
+            <button className={styles.accentButton} disabled={busy}>
+              Record result
+            </button>
+            <button type="button" className={styles.whiteButton} disabled={busy} onClick={() => void runNow()}>
+              Run payouts now
+            </button>
+          </form>
+        </Card>
+
+        <div className={styles.stack}>
+          <Card title="Recorded results" icon="history">
+            <div className={styles.cardBody}>
+              {data?.entries.length ? (
+                <div className={styles.tableScroll}>
+                  <table className={styles.table}>
+                    <thead>
+                      <tr>
+                        <th>Investment</th>
+                        <th>Result</th>
+                        <th>Period ending</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.entries.map((e) => (
+                        <tr key={e.id}>
+                          <td>
+                            <strong>{shortName(e.product)}</strong>
+                            <span className={styles.muted}>{e.note}</span>
+                          </td>
+                          <td className={e.rate > 0 ? styles.credit : styles.debit}>
+                            {e.rate > 0 ? "+" : ""}
+                            {e.rate}%
+                          </td>
+                          <td>{e.periodEnd}</td>
+                          <td>
+                            {e.appliedAt ? (
+                              <>
+                                <span className={`${styles.pill} ${styles.approved}`}>applied</span>
+                                <span className={styles.muted}>
+                                  {e.clients} client(s) · {money(Math.abs(e.total ?? 0))}
+                                </span>
+                              </>
+                            ) : (
+                              <div className={own.rowActions}>
+                                <span className={`${styles.pill} ${styles.pending}`}>scheduled</span>
+                                <button
+                                  type="button"
+                                  className={own.danger}
+                                  disabled={busy}
+                                  onClick={() =>
+                                    void send(`/api/admin/returns/${e.id}`, "DELETE").then(
+                                      (result) => result && setData(result),
+                                    )
+                                  }
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <Empty icon="inbox" title="No results recorded" text="Results you record appear here until the cron job applies them." />
+              )}
+            </div>
+          </Card>
+
+          <Card title="Plans ending soon" icon="clock">
+            <div className={styles.cardBody}>
+              {data?.upcoming.length ? (
+                <div className={styles.tableScroll}>
+                  <table className={styles.table}>
+                    <thead>
+                      <tr>
+                        <th>Client</th>
+                        <th>Plan</th>
+                        <th>Value returned</th>
+                        <th>Ends</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.upcoming.map((u) => (
+                        <tr key={u.id}>
+                          <td>{u.name}</td>
+                          <td>{shortName(u.product)}</td>
+                          <td>{money(u.value)}</td>
+                          <td>{u.ends}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <Empty icon="inbox" title="No plans running" text="Approved plan investments and their end dates appear here." />
+              )}
+            </div>
+          </Card>
+        </div>
+      </div>
+    </>
   );
 }

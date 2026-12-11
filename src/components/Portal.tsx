@@ -142,7 +142,9 @@ export function Portal(props: PortalProps) {
   }
 
   const current = allItems.find((item) => item.id === view);
-  const notifications = transactions.slice(0, 6);
+  const notices = (user.notifications ?? []).slice(0, 5);
+  const unread = (user.notifications ?? []).filter((n) => !n.read).length;
+  const notifications = transactions.slice(0, notices.length ? 3 : 6);
   const pendingCount = transactions.filter((t) => t.status === "pending").length;
 
   return (
@@ -273,16 +275,32 @@ export function Portal(props: PortalProps) {
             <div className={styles.menuAnchor}>
               <button
                 className={styles.iconButton}
-                onClick={() => setMenu(menu === "bell" ? "" : "bell")}
+                onClick={() => {
+                  const opening = menu !== "bell";
+                  setMenu(opening ? "bell" : "");
+                  if (opening && unread > 0) {
+                    void fetch("/api/notifications", { method: "POST" }).then(onRefresh);
+                  }
+                }}
                 aria-label="Notifications"
                 aria-expanded={menu === "bell"}
               >
                 <Icon name="bell" />
-                {pendingCount > 0 && <span className={styles.bellDot} />}
+                {(pendingCount > 0 || unread > 0) && <span className={styles.bellDot} />}
               </button>
               {menu === "bell" && (
                 <div className={`${styles.dropdown} ${styles.bellMenu}`}>
                   <p className={styles.dropdownTitle}>Notifications</p>
+                  {notices.map((n) => (
+                    <div key={n.id} className={styles.notification}>
+                      <StatusDot status={n.read ? "approved" : "pending"} />
+                      <div>
+                        <strong>{n.title}</strong>
+                        <span>{n.text}</span>
+                        <span>{new Date(n.date).toLocaleString()}</span>
+                      </div>
+                    </div>
+                  ))}
                   {notifications.length ? (
                     notifications.map((t) => (
                       <div key={t.id} className={styles.notification}>
@@ -440,7 +458,7 @@ function View(
     case "crypto":
       return <CryptoMarket {...props} />;
     case "returns":
-      return <ReturnsHistory />;
+      return <ReturnsHistory {...props} />;
     case "wallet":
       return <WalletView {...props} />;
     case "copy":

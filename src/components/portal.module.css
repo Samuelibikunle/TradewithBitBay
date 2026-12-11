@@ -482,6 +482,7 @@
 
 .notification span {
   color: var(--text-muted);
+  display: block;
   font-size: 12px;
 }
 

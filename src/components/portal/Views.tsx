@@ -11,6 +11,7 @@ import {
   paymentMethods,
   plans,
   stocks,
+  termDays,
   typeLabel,
   type Transaction,
 } from "@/lib/client";
@@ -931,10 +932,24 @@ export function ActiveInvestments(props: ViewProps) {
                   <strong>{t.detail?.replace(/^\w+: /, "")}</strong>
                   <span className={styles.muted}>
                     {t.detail?.split(":")[0]} · started {t.date}
+                    {t.settledAt
+                      ? ` · completed ${t.settledAt.slice(0, 10)}`
+                      : termDays(t.detail)
+                        ? ` · ${termDays(t.detail)}-day term`
+                        : ""}
                   </span>
                 </div>
-                <b>{money(t.amount)}</b>
-                <StatusPill status={t.status} />
+                <b>
+                  {money(t.value ?? t.amount)}
+                  {t.value !== undefined && t.value !== t.amount && (
+                    <span className={styles.muted}>invested {money(t.amount)}</span>
+                  )}
+                </b>
+                {t.settledAt ? (
+                  <span className={`${styles.pill} ${styles.approved}`}>completed</span>
+                ) : (
+                  <StatusPill status={t.status} />
+                )}
               </div>
             ))}
           </div>
@@ -1307,10 +1322,17 @@ export function CryptoMarket(props: ViewProps) {
 /* Returns history                                                     */
 /* ------------------------------------------------------------------ */
 
-export function ReturnsHistory() {
+export function ReturnsHistory({ transactions }: ViewProps) {
+  const rows = transactions.filter(
+    (t) => t.type === "profit" || t.type === "loss" || t.type === "maturity",
+  );
+  const profits = rows.filter((t) => t.type === "profit");
+  const net = profits.reduce((s, t) => s + t.amount, 0) -
+    rows.filter((t) => t.type === "loss").reduce((s, t) => s + t.amount, 0);
+  const last = rows.find((t) => t.type !== "maturity");
   return (
     <div className={styles.stack}>
-      <PageHead icon="trending" title="Your returns history" sub="Settled results of your investments" />
+      <PageHead icon="trending" title="Your returns history" sub="Actual results of your investments" />
       <Card title="Return on investment history" icon="cube">
         <div className={styles.tableScroll}>
           <table className={styles.table}>
@@ -1322,17 +1344,43 @@ export function ReturnsHistory() {
                 <th>Date created</th>
               </tr>
             </thead>
+            {rows.length > 0 && (
+              <tbody>
+                {rows.map((t) => (
+                  <tr key={t.id}>
+                    <td>
+                      <strong>{t.method}</strong>
+                      {t.detail && <span className={styles.muted}>{t.detail}</span>}
+                    </td>
+                    <td className={isCredit(t.type) ? styles.credit : styles.debit}>
+                      {isCredit(t.type) ? "+" : "−"}
+                      {money(t.amount)}
+                    </td>
+                    <td>{typeLabel[t.type]}</td>
+                    <td>{t.date}</td>
+                  </tr>
+                ))}
+              </tbody>
+            )}
           </table>
-          <Empty
-            icon="inbox"
-            title="No returns history found"
-            text="Results are recorded here when an investment term ends and is settled."
-          />
+          {rows.length === 0 && (
+            <Empty
+              icon="inbox"
+              title="No returns history found"
+              text="Profits, losses and completed plans appear here once they are recorded."
+            />
+          )}
         </div>
       </Card>
       <div className={styles.stats}>
-        <Stat label="Last return" value={money(0)} icon="download" tone="success" note="No returns yet" />
-        <Stat label="Total settlements" value="0" icon="cube" tone="info" note="Settlements received" />
+        <Stat
+          label="Last result"
+          value={last ? `${last.type === "loss" ? "−" : "+"}${money(last.amount)}` : money(0)}
+          icon="download"
+          tone="success"
+          note={last ? `${last.method} · ${last.date}` : "No results yet"}
+        />
+        <Stat label="Net profit to date" value={money(net)} icon="trending" tone="info" note={`${profits.length} profit payment(s)`} />
       </div>
     </div>
   );

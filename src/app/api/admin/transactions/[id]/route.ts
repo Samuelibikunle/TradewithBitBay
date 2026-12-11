@@ -48,6 +48,7 @@ export async function PATCH(
       account.balance += debit ? -transaction.amount : transaction.amount;
     }
     transaction.status = input.status as "approved" | "rejected";
+    if (input.status === "approved") transaction.reviewedAt = new Date().toISOString();
     return { ok: true };
   });
 

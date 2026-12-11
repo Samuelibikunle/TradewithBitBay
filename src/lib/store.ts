@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createClient } from "redis";
-import type { Listing, TransactionType } from "./client";
+import type { Listing, Notice, ReturnEntry, SettlementRun, TransactionType } from "./client";
 
 export type Account = {
   id: string;
@@ -22,6 +22,8 @@ export type Account = {
   suspended?: boolean;
   /** ISO time the account was registered (missing on older accounts). */
   createdAt?: string;
+  /** Messages to the client (profit, loss, completed plans), newest first. */
+  notifications?: Notice[];
   /** One-time challenge for the next wallet signature. */
   walletNonce?: string;
 };
@@ -60,14 +62,19 @@ export type Transaction = {
   method?: string;
   detail?: string;
   ref?: string;
+  reviewedAt?: string;
+  value?: number;
+  settledAt?: string;
 };
 
-type Store = {
+export type Store = {
   users: Account[];
   transactions: Transaction[];
   messages?: Message[];
   interests?: Interest[];
   listings?: Listing[];
+  returns?: ReturnEntry[];
+  lastSettlement?: SettlementRun;
 };
 
 const dataDirectory = path.join(process.cwd(), ".data");
