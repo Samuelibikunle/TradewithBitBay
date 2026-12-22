@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { paymentMethods } from "@/lib/client";
+import { depositInfo } from "@/lib/deposits";
 
 export const runtime = "nodejs";
 
 /**
- * Deposit rails plus the company's receiving wallet address for each,
- * configured in .env.local as DEPOSIT_ADDRESS_USDT, DEPOSIT_ADDRESS_BTC, ...
+ * Deposit rails plus where to send each one (wallet address or bank
+ * account), configured in .env.local — see src/lib/deposits.ts.
  */
 export async function GET() {
   const session = await getSession();
@@ -16,7 +17,7 @@ export async function GET() {
   return NextResponse.json({
     methods: paymentMethods.map((method) => ({
       ...method,
-      address: process.env[`DEPOSIT_ADDRESS_${method.symbol}`]?.trim() || null,
+      ...depositInfo(method.symbol),
     })),
   });
 }

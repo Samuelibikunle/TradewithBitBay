@@ -8,7 +8,9 @@ import {
   cryptoAssets,
   isCredit,
   money,
+  BANK_METHOD,
   paymentMethods,
+  type BankDetails,
   plans,
   stocks,
   termDays,
@@ -19,7 +21,10 @@ import { TradingView } from "./TradingView";
 import styles from "./views.module.css";
 
 export type ViewProps = PortalProps & { go: (id: string) => void; openChat: () => void };
-type Method = (typeof paymentMethods)[number] & { address?: string | null };
+type Method = (typeof paymentMethods)[number] & {
+  address?: string | null;
+  bank?: BankDetails | null;
+};
 
 /* ------------------------------------------------------------------ */
 /* Shared bits                                                         */
@@ -112,7 +117,7 @@ export function Stat({
 function CoinBadge({ symbol, color }: { symbol: string; color: string }) {
   return (
     <span className={styles.coin} style={{ background: color }}>
-      {symbol.slice(0, 1)}
+      {symbol === BANK_METHOD ? <Icon name="bank" size={16} /> : symbol.slice(0, 1)}
     </span>
   );
 }
@@ -277,7 +282,7 @@ export function DepositView(props: ViewProps) {
                 <CoinBadge symbol={m.symbol} color={m.color} />
                 <div>
                   <strong>{m.name}</strong>
-                  <span>{m.network} network</span>
+                  <span>{m.symbol === BANK_METHOD ? "Local or international transfer" : `${m.network} network`}</span>
                 </div>
               </div>
               <span className={styles.threshold}>
@@ -314,7 +319,10 @@ export function DepositView(props: ViewProps) {
                 <CoinBadge symbol={method.symbol} color={method.color} />
                 <div>
                   <strong>{method.name}</strong>
-                  <span>{method.network} network · minimum {money(method.min)}</span>
+                  <span>
+                    {method.symbol === BANK_METHOD ? method.network : `${method.network} network`}{" "}
+                    · minimum {money(method.min)}
+                  </span>
                 </div>
                 <button
                   type="button"
@@ -324,7 +332,40 @@ export function DepositView(props: ViewProps) {
                   Change
                 </button>
               </div>
-              {method.address ? (
+              {method.bank ? (
+                <div className={styles.addressBox}>
+                  <span>
+                    Transfer the money to this bank account, then submit the
+                    amount you sent:
+                  </span>
+                  <dl className={styles.bankDetails}>
+                    {[
+                      ["Bank", method.bank.bankName],
+                      ["Account name", method.bank.accountName],
+                      ["Account number / IBAN", method.bank.accountNumber],
+                      ["SWIFT / routing", method.bank.routing],
+                      ["Payment reference", props.user.username],
+                    ]
+                      .filter((row): row is [string, string] => Boolean(row[1]))
+                      .map(([label, value]) => (
+                        <div key={label}>
+                          <dt>{label}</dt>
+                          <dd>
+                            <code>{value}</code>
+                            <CopyButton value={value} />
+                          </dd>
+                        </div>
+                      ))}
+                  </dl>
+                  <small className={styles.addressWarning}>
+                    <Icon name="alert" size={14} /> Put your payment reference in
+                    the transfer note so we can match it to your account. Only pay
+                    into the account shown on this page — we will never send you
+                    different bank details by chat, email or phone. If anyone
+                    does, don&apos;t pay and contact support.
+                  </small>
+                </div>
+              ) : method.address ? (
                 <div className={styles.addressBox}>
                   <span>
                     Send {method.symbol} ({method.network}) to this address, then
@@ -345,6 +386,17 @@ export function DepositView(props: ViewProps) {
                   available yet. Please choose another method.
                 </div>
               )}
+              {method.bank && (
+                <Field label="Name on the account you paid from *">
+                  <input
+                    name="detail"
+                    placeholder="So we can match your transfer"
+                    defaultValue={props.user.name}
+                    maxLength={80}
+                    required
+                  />
+                </Field>
+              )}
               <label className={styles.amountField}>
                 <span>
                   Amount to deposit <em>USD</em>
@@ -363,7 +415,7 @@ export function DepositView(props: ViewProps) {
               </label>
               <button
                 className={styles.bigButton}
-                disabled={props.busy || !method.address}
+                disabled={props.busy || !(method.address || method.bank)}
               >
                 {props.busy ? "Submitting…" : "I've sent the payment"}{" "}
                 <Icon name="arrowRight" size={18} />
@@ -389,7 +441,7 @@ export function DepositView(props: ViewProps) {
             {[
               ["Select method", "Choose your preferred deposit method from the list."],
               ["Enter amount", "Specify the amount you are depositing."],
-              ["Complete payment", "Send the payment to the address provided."],
+              ["Complete payment", "Send the payment to the wallet address or bank account provided."],
               ["Confirmation", "Your balance updates once our team confirms receipt."],
             ].map(([title, text], index) => (
               <li key={title}>
@@ -444,12 +496,14 @@ export function DepositView(props: ViewProps) {
 
 export function WithdrawView(props: ViewProps) {
   const free = available(props);
+  const [method, setMethod] = useState(paymentMethods[0].symbol);
+  const bank = method === BANK_METHOD;
   return (
     <div className={styles.stack}>
       <PageHead
         icon="upload"
         title="Withdraw funds"
-        sub="Send funds from your balance to your own wallet"
+        sub="Send funds from your balance to your own wallet or bank account"
         actions={
           <button className={styles.darkButton} onClick={() => props.go("history")}>
             Withdrawal history
@@ -467,10 +521,18 @@ export function WithdrawView(props: ViewProps) {
         <Feedback error={props.error} notice={props.notice} />
         <form
           className={styles.form}
-          onSubmit={submitWith((form) => props.onRequest("withdrawal", form))}
+          onSubmit={submitWith(
+            (form) => props.onRequest("withdrawal", form),
+            () => setMethod(paymentMethods[0].symbol),
+          )}
         >
           <Field label="Withdrawal method *">
-            <select name="method" required>
+            <select
+              name="method"
+              required
+              value={method}
+              onChange={(event) => setMethod(event.target.value)}
+            >
               {paymentMethods.map((m) => (
                 <option key={m.symbol} value={m.symbol}>
                   {m.name} — {m.network}
@@ -478,6 +540,41 @@ export function WithdrawView(props: ViewProps) {
               ))}
             </select>
           </Field>
+          {bank ? (
+            <>
+              <Field label="Bank name *">
+                <input name="bankName" placeholder="e.g. Chase, Barclays, GTBank" maxLength={80} required />
+              </Field>
+              <Field label="Account holder name *">
+                <input
+                  name="accountName"
+                  placeholder="Name exactly as it appears on the account"
+                  defaultValue={props.user.name}
+                  maxLength={80}
+                  autoComplete="name"
+                  required
+                />
+              </Field>
+              <Field label="Account number / IBAN *">
+                <input
+                  name="accountNumber"
+                  placeholder="Enter your account number or IBAN"
+                  pattern="[A-Za-z0-9\s\-]{4,40}"
+                  autoComplete="off"
+                  required
+                />
+              </Field>
+              <Field label="SWIFT / BIC, routing or sort code">
+                <input
+                  name="routing"
+                  placeholder="Needed for international or US/UK transfers"
+                  maxLength={40}
+                  autoComplete="off"
+                />
+              </Field>
+            </>
+          ) : (
+          <>
           <Field label="Your wallet address *">
             <input
               name="detail"
@@ -507,6 +604,8 @@ export function WithdrawView(props: ViewProps) {
               to choose it here instead of pasting the address.
             </p>
           )}
+          </>
+          )}
           <Field label="Amount ($) *">
             <input
               name="amount"
@@ -519,9 +618,9 @@ export function WithdrawView(props: ViewProps) {
             />
           </Field>
           <p className={styles.hint}>
-            Withdrawals are reviewed by our team before they are sent. Check the
-            address and network carefully — crypto sent to a wrong address
-            can&apos;t be recovered.
+            {bank
+              ? "Withdrawals are reviewed by our team before they are sent. Bank transfers can take 1–5 business days to arrive, and the account name must match your profile."
+              : "Withdrawals are reviewed by our team before they are sent. Check the address and network carefully — crypto sent to a wrong address can't be recovered."}
           </p>
           <button className={styles.blockButton} disabled={props.busy || free <= 0}>
             {props.busy ? "Submitting…" : "Request withdrawal"}
@@ -611,7 +710,7 @@ export function TransactionTable({
               <td>
                 <strong>{typeLabel[t.type]}</strong>
                 <span className={styles.muted}>
-                  {[t.method, t.type === "withdrawal" ? short(t.detail) : t.detail]
+                  {[t.method, t.type === "withdrawal" ? payoutLabel(t) : t.detail]
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
@@ -631,6 +730,12 @@ export function TransactionTable({
 
 const short = (value?: string) =>
   value && value.length > 16 ? `${value.slice(0, 8)}…${value.slice(-6)}` : value;
+
+/** Bank payouts: "Bank ••••1234"; crypto payouts: a shortened wallet address. */
+const payoutLabel = (t: Transaction) => {
+  const account = /Acct (\w+)/.exec(t.detail ?? "")?.[1];
+  return account ? `${t.detail?.split(" · ")[0]} ••••${account.slice(-4)}` : short(t.detail);
+};
 
 /* ------------------------------------------------------------------ */
 /* Internal transfer                                                   */

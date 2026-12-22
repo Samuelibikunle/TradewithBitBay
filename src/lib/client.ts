@@ -112,7 +112,18 @@ export const paymentMethods = [
   { symbol: "USDT", name: "Tether (USDT)", network: "TRC20", color: "#26a17b", min: 50 },
   { symbol: "BTC", name: "Bitcoin", network: "Bitcoin", color: "#f7931a", min: 50 },
   { symbol: "ETH", name: "Ethereum", network: "ERC20", color: "#627eea", min: 50 },
+  { symbol: "BANK", name: "Bank transfer", network: "Bank account", color: "#0ea5e9", min: 50 },
 ];
+
+export const BANK_METHOD = "BANK";
+
+/** The company's receiving bank account, shown on the deposit page. */
+export type BankDetails = {
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  routing?: string;
+};
 
 /** Stocks shown on the stock pages. `tv` is the TradingView symbol. */
 export const stocks = [

@@ -46,6 +46,7 @@ const paths: Record<string, string> = {
   shieldCheck: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4",
   chatSquare: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
   x: "M18 6 6 18M6 6l12 12",
+  bank: "M3 21h18M4 10h16M12 3l9 5H3zM6 10v8M10 10v8M14 10v8M18 10v8",
 };
 
 export type IconName = keyof typeof paths;

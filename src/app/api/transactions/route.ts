@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { readStore, updateStore, type Transaction } from "@/lib/store";
-import { investmentTargets, listingLabel, paymentMethods } from "@/lib/client";
+import {
+  BANK_METHOD,
+  investmentTargets,
+  listingLabel,
+  paymentMethods,
+} from "@/lib/client";
+import { depositAvailable } from "@/lib/deposits";
 
 export const runtime = "nodejs";
 
@@ -46,14 +52,45 @@ export async function POST(request: Request) {
   if (type === "deposit" || type === "withdrawal") {
     const rail = paymentMethods.find((item) => item.symbol === input.method);
     if (!rail) return fail("Choose a payment method.");
-    method = rail.symbol;
-    if (type === "deposit" && !process.env[`DEPOSIT_ADDRESS_${rail.symbol}`]?.trim()) {
+    method = rail.symbol === BANK_METHOD ? rail.name : rail.symbol;
+    if (type === "deposit" && !depositAvailable(rail.symbol)) {
       return fail(`${rail.name} deposits aren't available yet.`);
     }
     if (type === "deposit" && amount < rail.min) {
       return fail(`The minimum deposit is $${rail.min}.`);
     }
-    if (type === "withdrawal") {
+    if (type === "deposit" && rail.symbol === BANK_METHOD) {
+      // Lets the team match the incoming transfer to this request.
+      const sender =
+        typeof input.detail === "string" ? input.detail.trim().replace(/\s+/g, " ") : "";
+      if (sender.length < 2 || sender.length > 80) {
+        return fail("Enter the name on the bank account you paid from.");
+      }
+      detail = `From ${sender}`;
+    }
+    if (type === "withdrawal" && rail.symbol === BANK_METHOD) {
+      const text = (key: string) =>
+        typeof input[key] === "string" ? (input[key] as string).trim().replace(/\s+/g, " ") : "";
+      const bankName = text("bankName");
+      const accountName = text("accountName");
+      const accountNumber = text("accountNumber").replace(/[\s-]/g, "");
+      const routing = text("routing");
+      if (bankName.length < 2 || bankName.length > 80) {
+        return fail("Enter the name of your bank.");
+      }
+      if (accountName.length < 2 || accountName.length > 80) {
+        return fail("Enter the name on the bank account.");
+      }
+      if (!/^[A-Za-z0-9]{4,34}$/.test(accountNumber)) {
+        return fail("Enter a valid account number or IBAN.");
+      }
+      if (routing.length > 40) {
+        return fail("The SWIFT / routing code is too long.");
+      }
+      detail = [bankName, accountName, `Acct ${accountNumber}`, routing && `Code ${routing}`]
+        .filter(Boolean)
+        .join(" · ");
+    } else if (type === "withdrawal") {
       detail = typeof input.detail === "string" ? input.detail.trim() : "";
       if (!/^[A-Za-z0-9]{20,120}$/.test(detail)) {
         return fail("Enter the wallet address to receive your withdrawal.");
